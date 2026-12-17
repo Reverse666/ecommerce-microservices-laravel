@@ -1,0 +1,984 @@
+openapi: 3.0.3
+info:
+  title: E-Commerce Microservices API Gateway
+  version: 1.0.0
+  description: >-
+    Spesifikasi kontrak API berstandar OpenAPI 3.0.3 untuk arsitektur E-Commerce
+    Microservices melalui API Gateway (Laravel, port 8000) yang meneruskan
+    request ke service-katalog (:8001), service-pesanan (:8002), dan
+    service-pembayaran (:8003), dilengkapi autentikasi JWT dan observability
+    (X-Trace-Id & 5 Metrik Utama).
+
+servers:
+  - url: http://127.0.0.1:8000/api
+    description: API Gateway (Local Development)
+
+tags:
+  - name: Katalog Produk
+    description: Endpoint katalog produk (diteruskan ke service-katalog :8001, tanpa wajib JWT).
+  - name: Pesanan
+    description: Endpoint manajemen pesanan (diteruskan ke service-pesanan :8002, wajib BearerAuth JWT).
+  - name: Pembayaran
+    description: Endpoint manajemen pembayaran (diteruskan ke service-pembayaran :8003, wajib BearerAuth JWT).
+  - name: Auth & Observability
+    description: Endpoint pendukung untuk token uji JWT dan metrik observability gateway.
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Token JWT HS256 yang dikirim melalui header Authorization Bearer.
+
+  parameters:
+    ResourceId:
+      name: id
+      in: path
+      required: true
+      description: ID numerik resource.
+      schema:
+        type: integer
+        example: 1
+
+  schemas:
+    Produk:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        nama:
+          type: string
+          example: Laptop Gaming ASUS ROG
+        harga:
+          type: integer
+          example: 18500000
+        stok:
+          type: integer
+          example: 10
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-12-16T08:00:00.000000Z"
+        updated_at:
+          type: string
+          format: date-time
+          example: "2026-12-16T08:00:00.000000Z"
+
+    ProdukInput:
+      type: object
+      required:
+        - nama
+        - harga
+        - stok
+      properties:
+        nama:
+          type: string
+          example: Laptop Gaming ASUS ROG
+        harga:
+          type: integer
+          minimum: 0
+          example: 18500000
+        stok:
+          type: integer
+          minimum: 0
+          example: 10
+
+    Pesanan:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        produk_id:
+          type: integer
+          example: 1
+        jumlah:
+          type: integer
+          example: 2
+        total_harga:
+          type: integer
+          example: 37000000
+        status:
+          type: string
+          example: MENUNGGU_PEMBAYARAN
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-12-16T08:05:00.000000Z"
+        updated_at:
+          type: string
+          format: date-time
+          example: "2026-12-16T08:05:00.000000Z"
+
+    PesananInput:
+      type: object
+      required:
+        - produk_id
+        - jumlah
+      properties:
+        produk_id:
+          type: integer
+          example: 1
+        jumlah:
+          type: integer
+          minimum: 1
+          example: 2
+
+    Pembayaran:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        pesanan_id:
+          type: integer
+          example: 1
+        metode:
+          type: string
+          example: TRANSFER_BANK
+        nominal:
+          type: integer
+          example: 37000000
+        status:
+          type: string
+          example: BERHASIL
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-12-16T08:10:00.000000Z"
+        updated_at:
+          type: string
+          format: date-time
+          example: "2026-12-16T08:10:00.000000Z"
+
+    PembayaranInput:
+      type: object
+      required:
+        - pesanan_id
+        - metode
+      properties:
+        pesanan_id:
+          type: integer
+          example: 1
+        metode:
+          type: string
+          maxLength: 50
+          example: TRANSFER_BANK
+
+    StatusUpdateInput:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          example: LUNAS
+
+    ErrorResponse:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          example: Data tidak ditemukan
+
+paths:
+  /produk:
+    get:
+      tags:
+        - Katalog Produk
+      operationId: listProduk
+      summary: Ambil daftar seluruh produk
+      description: Diteruskan ke service-katalog (:8001) tanpa wajib JWT.
+      responses:
+        "200":
+          description: Daftar produk berhasil diambil.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Produk"
+              example:
+                data:
+                  - id: 1
+                    nama: Laptop Gaming ASUS ROG
+                    harga: 18500000
+                    stok: 10
+                    created_at: "2026-12-16T08:00:00.000000Z"
+                    updated_at: "2026-12-16T08:00:00.000000Z"
+
+    post:
+      tags:
+        - Katalog Produk
+      operationId: createProduk
+      summary: Tambah produk baru ke katalog
+      description: Diteruskan ke service-katalog (:8001) tanpa wajib JWT.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProdukInput"
+            example:
+              nama: Laptop Gaming ASUS ROG
+              harga: 18500000
+              stok: 10
+      responses:
+        "201":
+          description: Produk berhasil ditambahkan.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/Produk"
+              example:
+                message: Produk berhasil ditambahkan
+                data:
+                  id: 1
+                  nama: Laptop Gaming ASUS ROG
+                  harga: 18500000
+                  stok: 10
+                  created_at: "2026-12-16T08:00:00.000000Z"
+                  updated_at: "2026-12-16T08:00:00.000000Z"
+        "422":
+          description: Validasi input produk gagal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                message: The nama field is required.
+
+  /produk/{id}:
+    get:
+      tags:
+        - Katalog Produk
+      operationId: getProdukById
+      summary: Ambil detail produk berdasarkan ID
+      parameters:
+        - $ref: "#/components/parameters/ResourceId"
+      responses:
+        "200":
+          description: Detail produk ditemukan.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Produk"
+              example:
+                data:
+                  id: 1
+                  nama: Laptop Gaming ASUS ROG
+                  harga: 18500000
+                  stok: 10
+                  created_at: "2026-12-16T08:00:00.000000Z"
+                  updated_at: "2026-12-16T08:00:00.000000Z"
+        "404":
+          description: Produk tidak ditemukan.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                message: Produk tidak ditemukan
+
+    put:
+      tags:
+        - Katalog Produk
+      operationId: updateProduk
+      summary: Perbarui data produk berdasarkan ID
+      parameters:
+        - $ref: "#/components/parameters/ResourceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProdukInput"
+            example:
+              nama: Laptop Gaming ASUS ROG Strix
+              harga: 19500000
+              stok: 8
+      responses:
+        "200":
+          description: Produk berhasil diperbarui.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/Produk"
+              example:
+                message: Produk berhasil diperbarui
+                data:
+                  id: 1
+                  nama: Laptop Gaming ASUS ROG Strix
+                  harga: 19500000
+                  stok: 8
+                  created_at: "2026-12-16T08:00:00.000000Z"
+                  updated_at: "2026-12-16T08:02:00.000000Z"
+        "404":
+          description: Produk tidak ditemukan.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                message: Produk tidak ditemukan
+
+    delete:
+      tags:
+        - Katalog Produk
+      operationId: deleteProduk
+      summary: Hapus produk berdasarkan ID
+      parameters:
+        - $ref: "#/components/parameters/ResourceId"
+      responses:
+        "200":
+          description: Produk berhasil dihapus.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+              example:
+                message: Produk berhasil dihapus
+        "404":
+          description: Produk tidak ditemukan.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                message: Produk tidak ditemukan
+
+  /pesanan:
+    get:
+      tags:
+        - Pesanan
+      operationId: listPesanan
+      summary: Ambil daftar seluruh pesanan
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Daftar pesanan berhasil diambil.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Pesanan"
+              example:
+                data:
+                  - id: 1
+                    produk_id: 1
+                    jumlah: 2
+                    total_harga: 37000000
+                    status: MENUNGGU_PEMBAYARAN
+                    created_at: "2026-12-16T08:05:00.000000Z"
+                    updated_at: "2026-12-16T08:05:00.000000Z"
+        "401":
+          description: Token JWT tidak ada, tidak valid, atau kedaluwarsa.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                message: Token JWT tidak valid atau kedaluwarsa
+
+    post:
+      tags:
+        - Pesanan
+      operationId: createPesanan
+      summary: Buat pesanan baru
+      description: >-
+        Diteruskan ke service-pesanan (:8002). Service ini melakukan komunikasi
+        sinkron (HTTP GET dengan header X-Trace-Id) ke service-katalog (:8001)
+        untuk cek ketersediaan dan mengurangi stok produk sebelum membuat
+        pesanan.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PesananInput"
+            example:
+              produk_id: 1
+              jumlah: 2
+      responses:
+        "201":
+          description: Pesanan berhasil dibuat.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/Pesanan"
+              example:
+                message: Pesanan berhasil dibuat
+                data:
+                  id: 1
+                  produk_id: 1
+                  jumlah: 2
+                  total_harga: 37000000
+                  status: MENUNGGU_PEMBAYARAN
+                  created_at: "2026-12-16T08:05:00.000000Z"
+                  updated_at: "2026-12-16T08:05:00.000000Z"
+        "401":
+          description: Token JWT tidak ada, tidak valid, atau kedaluwarsa.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                message: Token JWT tidak valid atau kedaluwarsa
+        "404":
+          description: Produk tidak ditemukan di service-katalog.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                message: Produk tidak ditemukan di katalog
+        "422":
+          description: Validasi gagal atau stok produk tidak mencukupi.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                message: Stok produk tidak mencukupi
+
+  /pesanan/{id}:
+    get:
+      tags:
+        - Pesanan
+      operationId: getPesananById
+      summary: Ambil detail pesanan berdasarkan ID
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ResourceId"
+      responses:
+        "200":
+          description: Detail pesanan ditemukan.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Pesanan"
+              example:
+                data:
+                  id: 1
+                  produk_id: 1
+                  jumlah: 2
+                  total_harga: 37000000
+                  status: MENUNGGU_PEMBAYARAN
+                  created_at: "2026-12-16T08:05:00.000000Z"
+                  updated_at: "2026-12-16T08:05:00.000000Z"
+        "401":
+          description: Token JWT tidak ada, tidak valid, atau kedaluwarsa.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                message: Token JWT tidak valid atau kedaluwarsa
+        "404":
+          description: Pesanan tidak ditemukan.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                message: Pesanan tidak ditemukan
+
+    delete:
+      tags:
+        - Pesanan
+      operationId: deletePesanan
+      summary: Batalkan atau hapus pesanan berdasarkan ID
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ResourceId"
+      responses:
+        "200":
+          description: Pesanan berhasil dibatalkan.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+              example:
+                message: Pesanan dibatalkan
+        "401":
+          description: Token JWT tidak ada, tidak valid, atau kedaluwarsa.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                message: Token JWT tidak valid atau kedaluwarsa
+        "404":
+          description: Pesanan tidak ditemukan.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                message: Pesanan tidak ditemukan
+
+  /pesanan/{id}/status:
+    put:
+      tags:
+        - Pesanan
+      operationId: updatePesananStatus
+      summary: Perbarui status pesanan berdasarkan ID
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ResourceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StatusUpdateInput"
+            example:
+              status: DIBAYAR
+      responses:
+        "200":
+          description: Status pesanan berhasil diperbarui.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/Pesanan"
+              example:
+                message: Status pesanan diperbarui
+                data:
+                  id: 1
+                  produk_id: 1
+                  jumlah: 2
+                  total_harga: 37000000
+                  status: DIBAYAR
+                  created_at: "2026-12-16T08:05:00.000000Z"
+                  updated_at: "2026-12-16T08:08:00.000000Z"
+        "401":
+          description: Token JWT tidak ada, tidak valid, atau kedaluwarsa.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                message: Token JWT tidak valid atau kedaluwarsa
+        "404":
+          description: Pesanan tidak ditemukan.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                message: Pesanan tidak ditemukan
+
+  /pembayaran:
+    get:
+      tags:
+        - Pembayaran
+      operationId: listPembayaran
+      summary: Ambil daftar seluruh transaksi pembayaran
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Daftar pembayaran berhasil diambil.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Pembayaran"
+              example:
+                data:
+                  - id: 1
+                    pesanan_id: 1
+                    metode: TRANSFER_BANK
+                    nominal: 37000000
+                    status: BERHASIL
+                    created_at: "2026-12-16T08:10:00.000000Z"
+                    updated_at: "2026-12-16T08:10:00.000000Z"
+        "401":
+          description: Token JWT tidak ada, tidak valid, atau kedaluwarsa.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                message: Token JWT tidak valid atau kedaluwarsa
+
+    post:
+      tags:
+        - Pembayaran
+      operationId: createPembayaran
+      summary: Proses pembayaran baru untuk pesanan
+      description: >-
+        Diteruskan ke service-pembayaran (:8003). Service ini melakukan validasi
+        pesanan secara sinkron ke service-pesanan (:8002) dengan meneruskan
+        header Authorization (JWT) dan X-Trace-Id.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PembayaranInput"
+            example:
+              pesanan_id: 1
+              metode: TRANSFER_BANK
+      responses:
+        "201":
+          description: Pembayaran berhasil diproses.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/Pembayaran"
+              example:
+                message: Pembayaran berhasil diproses
+                data:
+                  id: 1
+                  pesanan_id: 1
+                  metode: TRANSFER_BANK
+                  nominal: 37000000
+                  status: BERHASIL
+                  created_at: "2026-12-16T08:10:00.000000Z"
+                  updated_at: "2026-12-16T08:10:00.000000Z"
+        "401":
+          description: Token JWT tidak ada, tidak valid, atau kedaluwarsa.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                message: Token JWT tidak valid atau kedaluwarsa
+        "404":
+          description: Pesanan tidak ditemukan di service-pesanan.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                message: Pesanan tidak ditemukan
+        "422":
+          description: Validasi input pembayaran gagal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                message: The metode field is required.
+
+  /pembayaran/{id}:
+    get:
+      tags:
+        - Pembayaran
+      operationId: getPembayaranById
+      summary: Ambil detail pembayaran berdasarkan ID
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ResourceId"
+      responses:
+        "200":
+          description: Detail pembayaran ditemukan.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Pembayaran"
+              example:
+                data:
+                  id: 1
+                  pesanan_id: 1
+                  metode: TRANSFER_BANK
+                  nominal: 37000000
+                  status: BERHASIL
+                  created_at: "2026-12-16T08:10:00.000000Z"
+                  updated_at: "2026-12-16T08:10:00.000000Z"
+        "401":
+          description: Token JWT tidak ada, tidak valid, atau kedaluwarsa.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                message: Token JWT tidak valid atau kedaluwarsa
+        "404":
+          description: Data pembayaran tidak ditemukan.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                message: Data pembayaran tidak ditemukan
+
+    delete:
+      tags:
+        - Pembayaran
+      operationId: deletePembayaran
+      summary: Hapus data pembayaran berdasarkan ID
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ResourceId"
+      responses:
+        "200":
+          description: Data pembayaran berhasil dihapus.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+              example:
+                message: Data pembayaran dihapus
+        "401":
+          description: Token JWT tidak ada, tidak valid, atau kedaluwarsa.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                message: Token JWT tidak valid atau kedaluwarsa
+        "404":
+          description: Data pembayaran tidak ditemukan.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                message: Data pembayaran tidak ditemukan
+
+  /pembayaran/{id}/status:
+    put:
+      tags:
+        - Pembayaran
+      operationId: updatePembayaranStatus
+      summary: Perbarui status pembayaran berdasarkan ID
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ResourceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StatusUpdateInput"
+            example:
+              status: REFUNDED
+      responses:
+        "200":
+          description: Status pembayaran berhasil diperbarui.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/Pembayaran"
+              example:
+                message: Status pembayaran diperbarui
+                data:
+                  id: 1
+                  pesanan_id: 1
+                  metode: TRANSFER_BANK
+                  nominal: 37000000
+                  status: REFUNDED
+                  created_at: "2026-12-16T08:10:00.000000Z"
+                  updated_at: "2026-12-16T08:12:00.000000Z"
+        "401":
+          description: Token JWT tidak ada, tidak valid, atau kedaluwarsa.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                message: Token JWT tidak valid atau kedaluwarsa
+        "404":
+          description: Data pembayaran tidak ditemukan.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                message: Data pembayaran tidak ditemukan
+
+  /auth/test-tokens:
+    get:
+      tags:
+        - Auth & Observability
+      operationId: generateTestTokens
+      summary: Generate token JWT valid dan expired untuk pengujian
+      description: Menghasilkan pasangan token JWT HS256 (valid 1 jam dan expired 1 jam lalu).
+      responses:
+        "200":
+          description: Token uji berhasil dibuat.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  valid_token:
+                    type: string
+                  expired_token:
+                    type: string
+              example:
+                valid_token: eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.valid.signature
+                expired_token: eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.expired.signature
+
+  /metrics:
+    get:
+      tags:
+        - Auth & Observability
+      operationId: getObservabilityMetrics
+      summary: Ambil 5 metrik utama observability dan riwayat distributed trace
+      description: Mengembalikan ringkasan metrik gateway, status health tiap service, dan maksimal 15 trace terakhir.
+      responses:
+        "200":
+          description: Metrik observability berhasil diambil.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  metrics:
+                    type: object
+                    properties:
+                      total_requests:
+                        type: integer
+                      latency_p95_ms:
+                        type: number
+                        format: float
+                      error_rate_percent:
+                        type: number
+                        format: float
+                      error_4xx_5xx_count:
+                        type: integer
+                      jwt_rejected_count:
+                        type: integer
+                      service_health:
+                        type: object
+                        additionalProperties:
+                          type: object
+                          properties:
+                            port:
+                              type: integer
+                            status:
+                              type: string
+                              enum: [UP, DOWN]
+                            url:
+                              type: string
+                  traces:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        trace_id:
+                          type: string
+                        timestamp:
+                          type: string
+                          format: date-time
+                        method:
+                          type: string
+                        endpoint:
+                          type: string
+                        status:
+                          type: integer
+                        duration_ms:
+                          type: number
+                          format: float
+                        hops:
+                          type: array
+                          items:
+                            type: string
+              example:
+                metrics:
+                  total_requests: 12
+                  latency_p95_ms: 48.25
+                  error_rate_percent: 8.33
+                  error_4xx_5xx_count: 1
+                  jwt_rejected_count: 1
+                  service_health:
+                    service-katalog:
+                      port: 8001
+                      status: UP
+                      url: http://127.0.0.1:8001/up
+                    service-pesanan:
+                      port: 8002
+                      status: UP
+                      url: http://127.0.0.1:8002/up
+                    service-pembayaran:
+                      port: 8003
+                      status: UP
+                      url: http://127.0.0.1:8003/up
+                traces:
+                  - trace_id: trace-a1b2c3d4e5f6
+                    timestamp: "2026-12-16T08:10:00+00:00"
+                    method: POST
+                    endpoint: /api/pesanan
+                    status: 201
+                    duration_ms: 42.15
+                    hops:
+                      - "api-gateway (:8000)"
+                      - "service-pesanan (:8002)"
+                      - "service-katalog (:8001) [Cek & Kurangi Stok]"
