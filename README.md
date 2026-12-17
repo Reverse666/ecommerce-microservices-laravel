@@ -2,6 +2,7 @@
 
 Tugas Mata Kuliah **MKU321419** — Informatika, Universitas Nurul Jadid (UNUJA)  
 **Arya Saputra Wicaksono** (NIM: `2421400098`)
+**Ahmad Ezra Ali Azzaki**  (NIM: `2421400091`)
 
 ---
 
